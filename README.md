@@ -42,6 +42,10 @@ See DOCS.md for details.
 Uses the shared webhook system of rsg-core, channel `chopshop`. Set `set rsg_webhook_chopshop "https://discord.com/api/webhooks/..."` (or the default `set rsg_webhook`) in server.cfg. Nothing is sent until a webhook is set.
 Logged: cars taken apart (`Config.LogDone`), payments (`Config.LogPaid`), the staff command (`Config.LogAdmin`) and, off by default, cars handed over (`Config.LogCar`).
 
+## 1.0.1: parts stuck in the hands
+- Fixed: a door or a wheel could stay in the hands after it was sold or thrown away. Two of the same object were made and only one was taken away.
+- The object is now also removed when another player's game controls it, and when its owner leaves.
+
 ## Support
 - https://buymeacoffee.com/rexshack
 - https://rexshack.tebex.store

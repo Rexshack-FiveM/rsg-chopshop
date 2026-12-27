@@ -6,7 +6,7 @@ local BW, BH, X, Y = 0.22, 0.022, 0.5, 0.82 -- the bar, as parts of the screen
 local places, placesOf = {}, nil           -- [part] = where it is on the car. Kept, because a part that is off has no place any more
 local target                               -- the car that rsg-target knows
 local wheelsOff = {}                       -- wheels this game has taken off the car
-local held                                 -- { obj, part, dict }
+local held                                 -- { obj, part }: what this player holds. Set before anything is loaded, so there is never a second one
 
 ---------------------------------------------------------------- where the parts are
 local function bonePlace(veh, bones)
@@ -163,17 +163,39 @@ local function begin(veh, def)
 end
 
 ---------------------------------------------------------------- carrying
+-- Deleting only works while this game controls the object. With other players close by another game can have it, so keep asking.
+-- The server deletes it too, a moment later.
+local function discard(obj)
+    if not obj or not DoesEntityExist(obj) then return end
+    if NetworkHasControlOfEntity(obj) then
+        SetEntityAsMissionEntity(obj, true, true)
+        DeleteEntity(obj)
+        if not DoesEntityExist(obj) then return end
+    end
+    CreateThread(function()
+        local limit = GetGameTimer() + 10000
+        while DoesEntityExist(obj) and GetGameTimer() < limit do
+            if NetworkHasControlOfEntity(obj) then
+                DetachEntity(obj, true, false)
+                SetEntityAsMissionEntity(obj, true, true)
+                DeleteEntity(obj)
+            else NetworkRequestControlOfEntity(obj) end
+            Wait(100)
+        end
+    end)
+end
+
 local function putDown()
     local h = held
     if not h then return end
     held = nil
-    if h.obj and DoesEntityExist(h.obj) then DeleteEntity(h.obj) end
+    discard(h.obj)
     StopAnimTask(PlayerPedId(), HOLD_DICT, HOLD_CLIP, 2.0)
 end
 
-local function pickUp(part)
-    local h = { part = part }
-    held = h
+local function pickUp(h)
+    if held ~= h then return end -- already gone again
+    local part = h.part
     local kind, ped = Config.Kinds[Config.Part[part].kind], PlayerPedId()
     SetCurrentPedWeapon(ped, joaat('WEAPON_UNARMED'), true)
     local model = joaat(kind.prop)
@@ -186,12 +208,10 @@ local function pickUp(part)
             SetEntityCollision(o, false, false)
             local a, r = kind.at, kind.rot
             AttachEntityToEntity(o, ped, GetPedBoneIndex(ped, 60309), a.x, a.y, a.z, r.x, r.y, r.z, true, true, false, false, 2, true)
+            TriggerServerEvent('rsg-chopshop:server:prop', NetworkGetNetworkIdFromEntity(o))
         end
     end
-    if held ~= h then -- gone again while the model was loading
-        if h.obj and DoesEntityExist(h.obj) then DeleteEntity(h.obj) end
-        return
-    end
+    if held ~= h then return discard(h.obj) end
     Chop.load(RequestAnimDict, HasAnimDictLoaded, HOLD_DICT, 3000)
     while held == h do
         ped = PlayerPedId()
@@ -263,8 +283,9 @@ end
 function Chop.refresh()
     if Chop.part and (not held or held.part ~= Chop.part) then
         putDown()
-        local part = Chop.part
-        CreateThread(function() pickUp(part) end)
+        local h = { part = Chop.part }
+        held = h
+        CreateThread(function() pickUp(h) end)
     elseif not Chop.part then putDown() end
     if not Chop.car then
         forget()

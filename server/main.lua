@@ -3,7 +3,7 @@
 local core = exports['rsg-core']
 local inv = exports['rsg-inventory']
 local job = nil       -- the car in the bay: { id, veh, net, parts = { [id] = { state, by, at } }, left, good, cid, src, at, near }. state: 'on', 'busy', 'off'
-local carry = {}      -- [src] = { job, part, worth }: the part in somebody's hands. worth: 0 to 1
+local carry = {}      -- [src] = { job, part, worth, prop }: the part in somebody's hands. worth: 0 to 1. prop: the object they hold
 local owed = {}       -- [citizenid] = dollars for parts handed in and not paid yet
 local cooldown = {}   -- [citizenid] = time of the last car
 local street = {}     -- [entity] = true: made by the game itself as traffic or parked car
@@ -247,10 +247,39 @@ guarded('finish', function(src, id, part, misses)
     return { ok = true, reported = reported }
 end)
 
+---------------------------------------------------------------- the object in the hands
+local props = {}      -- [model] = true: what can be carried
+for _, k in pairs(Config.Kinds) do props[joaat(k.prop) & 0xFFFFFFFF] = true end
+local function isProp(ent) return DoesEntityExist(ent) and GetEntityType(ent) == 3 and props[GetEntityModel(ent) & 0xFFFFFFFF] == true end
+
+-- The player's game deletes it itself; this is for when it could not, or has left.
+local function clear(ent)
+    if not ent then return end
+    SetTimeout(1500, function() if isProp(ent) then DeleteEntity(ent) end end)
+end
+
+-- Only an object of the player's own game counts, so nobody can have other things deleted.
+RegisterNetEvent('rsg-chopshop:server:prop', function(net)
+    local src = source
+    net = math.tointeger(net)
+    if not net then return end
+    local ent, tries = 0, 0
+    while tries < 20 do -- the message can be faster than the object
+        ent = NetworkGetEntityFromNetworkId(net)
+        if ent and ent ~= 0 and DoesEntityExist(ent) then break end
+        tries = tries + 1
+        Wait(100)
+    end
+    if not ent or ent == 0 or not isProp(ent) or NetworkGetEntityOwner(ent) ~= src then return end
+    local c = carry[src]
+    if c and not c.prop then c.prop = ent elseif not c or c.prop ~= ent then clear(ent) end
+end)
+
 -- The part is gone from the player's hands. When it was the last one of the car, the car is finished.
 local function empty(src)
     local c = carry[src]
     carry[src] = nil
+    if c then clear(c.prop) end
     sendOwn(src)
     if c and job and job.id == c.job and job.left == 0 and not carried(job.id) then complete() end
     return c
@@ -373,6 +402,7 @@ AddEventHandler('onResourceStop', function(res)
     if res ~= GetCurrentResourceName() then return end
     if job then remove(job.veh) end
     remove(leaving)
+    for _, c in pairs(carry) do if c.prop and isProp(c.prop) then DeleteEntity(c.prop) end end
     for veh in pairs(tests) do remove(veh) end
 end)
 
