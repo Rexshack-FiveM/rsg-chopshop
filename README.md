@@ -4,7 +4,7 @@
 
 An illegal chop shop in the garage from the story, in south Los Santos (near 481, -1318). The building is part of the game, so no map has to be added.
 
-1. **Take a car off the street**, parked or in traffic, and drive it into the garage (marked on the map). Press `E` in the marker.
+1. **Take a car off the street**, parked or in traffic, (with rsg-hotwire it is locked: use a lockpick on a parked one and connect the wires) and drive it into the garage (marked on the map). Press `E` in the marker.
 2. **Take it apart.** Walk up to a door, the hood, the trunk lid, a wheel or the engine, aim at it with rsg-target (Left Alt) and choose "Take off". Press `E` while the marker is in the light part of the bar. A miss lowers what the part is worth and makes noise. `G` stops. The hood has to be off before the engine.
 3. **Carry the part to the buyer** and sell it, or take it as scrap metal for the workbench (lockpicks). `G` throws it away.
 4. **Get paid** by the buyer when you are done. Whoever brought the car gets $50 extra when nothing is left on it.
